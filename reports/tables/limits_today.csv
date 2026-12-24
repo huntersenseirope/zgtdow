@@ -1,0 +1,5 @@
+measure,value,limit,utilisation_pct,status
+delta,8216.0,15000,54.8,within
+gamma,-13251.0,20000,66.3,within
+vega,13585.0,20000,67.9,within
+var,207220.0,250000,82.9,warning

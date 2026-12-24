@@ -1,0 +1,4 @@
+method,observations,first_date,last_date,exceptions,expected_exceptions,exception_rate,kupiec_lr,kupiec_pvalue,christoffersen_lr,christoffersen_pvalue,zone_last_250,share_green,share_yellow,share_red,negative_var_days
+hist,8795,1991-12-24,2026-11-30,123,88.0,0.014,12.55,0.0004,16.12,0.0001,green,0.6491,0.2966,0.0543,3
+normal,8795,1991-12-24,2026-11-30,400,88.0,0.0455,598.98,0.0,25.76,0.0,yellow,0.2498,0.2124,0.5378,35
+t,8795,1991-12-24,2026-11-30,335,88.0,0.0381,409.01,0.0,29.35,0.0,yellow,0.2999,0.2456,0.4545,25

@@ -1,0 +1,231 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage[font=small]{caption}
+\usepackage[hidelinks]{hyperref}
+
+% Keep build details and tool names out of the PDF metadata.
+\pdfsuppressptexinfo=-1
+% No build dates or random file id, so rebuilding gives the same PDF.
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\hypersetup{
+  pdftitle={Options risk monitor},
+  pdfauthor={Aaditya Kini},
+  pdfcreator={},
+  pdfproducer={}
+}
+
+% Let floats share pages with text so the report stays short.
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+
+% Every number quoted in the text comes from this file, which run_all.py
+% writes from the CSV tables.
+\input{numbers}
+
+\title{Options risk monitor: VaR, stress and limits for a simulated S\&P~500 options book}
+\author{Aaditya Kini}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+I built a small market-risk engine for a hypothetical book of ten S\&P~500 index options and back-tested its one-day 99\% value at risk (VaR) from \BtStart{} to \BtEnd. The options are priced with Black--Scholes--Merton on a volatility surface built from the VIX, so both the book and the surface are assumptions. On \TodayDate{} the historical VaR of the book was \HistVaR, more than twice the normal and Student-$t$ figures. In the back-test the historical VaR had \HistExceptions{} exceptions in \BtDays{} days against \ExpectedExceptions{} expected. The Kupiec test ($p = \KupiecP$) and the Christoffersen test ($p = \ChristoffersenP$) both reject the model, and the exceptions gather in the first weeks of sell-offs. A delta-gamma approximation overstates the 99\% VaR by \DGHistGap\% on historical scenarios. The project is a teaching exercise, not a pricing library and not trading advice.
+\end{abstract}
+
+\section{Motivation}
+A risk team reports the same few numbers for an options book every morning: Greeks, VaR, stress losses and the use of each limit. Each number rests on a pricing model and on choices about scenarios, and the VaR can be checked against what happened on the next day. I wanted to build that chain myself, on a book with the features that make options awkward: short gamma, a volatility skew and time decay that differs by maturity.
+
+Three questions organise the report. How far is a delta-gamma approximation from full revaluation in the tail of the loss distribution? Does a 500-day historical VaR pass the standard coverage tests when the same book is held through every crisis since 1991? And how would simple limits on delta, gamma, vega and VaR have behaved over that history?
+
+\section{Data}
+I use daily closes of the S\&P~500 (\texttt{\^{}GSPC}) and the VIX (\texttt{\^{}VIX}) from Yahoo Finance, and the 3-month Treasury bill rate (DTB3) from the Federal Reserve Bank of St.\ Louis (FRED), from 2 January 1990 to 30 November 2026. I keep the dates on which both the index and the VIX exist and carry the bill rate forward over gaps of up to five days, since a rate moves slowly and its calendar differs. An index level or a VIX value is never filled, because a filled price would create a false zero return.
+
+FRED quotes DTB3 as a discount yield $d$ in per cent. I turn it into a bill price and then a continuously compounded rate, so that it fits the pricing formula:
+\begin{equation}
+P = 1 - \frac{d}{100}\cdot\frac{91}{360}, \qquad r = -\frac{\ln P}{91/365}.
+\end{equation}
+The quality checks found no missing values and no duplicate dates. The large one-day moves they flag are genuine market events, and the bill yields at or below zero come from periods when bill rates were close to zero. The raw files are not part of the repository; a download script fetches them.
+
+\section{Method}
+
+\subsection{Pricing and the volatility surface}
+Each option is European and priced with Black--Scholes--Merton with a continuous dividend yield $q = 1.5\%$ \citep{bs,merton,hull}:
+\begin{equation}
+C = S e^{-qT} N(d_1) - K e^{-rT} N(d_2), \qquad d_1 = \frac{\ln(S/K) + (r - q + \sigma^2/2)T}{\sigma\sqrt{T}}, \qquad d_2 = d_1 - \sigma\sqrt{T},
+\end{equation}
+with the put from put-call parity. Time $T$ is calendar days over 365. The tests check parity, each analytic Greek against a central finite difference, the limits at very short maturity and very low volatility, and the European lower bound.
+
+I have no option quotes, so the surface is built from the VIX \citep{vix}. The at-the-money volatility equals the VIX up to 30 days and decays towards a long-run level of 19\% beyond that, and a linear skew in log-moneyness raises the volatility of low strikes:
+\begin{equation}
+\sigma_{\text{atm}}(\tau) = 0.19 + (\text{VIX} - 0.19)\sqrt{\frac{30}{\max(\tau, 30)}}, \qquad
+\sigma(K, \tau) = \max\!\left(0.05,\ \sigma_{\text{atm}}(\tau) - 0.4 \ln\frac{K}{S}\right),
+\end{equation}
+where $\tau$ is days to expiry and the VIX is a decimal. Because the skew is tied to moneyness, a fixed strike's volatility moves with spot: with $\partial\sigma/\partial S = 0.4/S$ it falls when spot falls unless the VIX rises, which in a sell-off it usually does. These parameters are assumptions, not a fit.
+
+\subsection{The book}
+Table~\ref{tab:book} lists the legs. Strikes are fractions of spot, reset to each close, and one contract covers 100 units of the index. The short strangle sells both tails for premium, the call spread is a cheaper bullish view, the put spread is a defined-risk hedge, the calendar earns the faster decay of the near call, and the straddle is long volatility. On \TodayDate{} the book was worth \BookValue. Its delta was \BookDelta{} per 1\% spot move, its gamma \BookGamma{} of delta per further 1\%, its analytic vega \BookVega{} per volatility point and its analytic theta \BookTheta{} per day.
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/book}
+\caption{The hypothetical book. Negative contracts are short positions.}
+\label{tab:book}
+\end{table}
+
+\subsection{VaR and expected shortfall}\label{sec:var}
+A scenario is a one-day change in log spot and an absolute change in the VIX, applied to today's levels: spot becomes $S e^{\Delta \ln S}$ and the VIX becomes $\max(\text{VIX} + \Delta\text{VIX}, 0.05)$. The rate is held fixed and every scenario includes one day of decay. I estimate the one-day 99\% VaR and 97.5\% expected shortfall (ES) in four ways. The historical method applies the last 500 daily changes to the book by full revaluation. The normal and Student-$t$ methods treat the P\&L as linear, $\theta + \delta\,\Delta\ln S + \nu\,\Delta\text{VIX}$, with the covariance of the same 500 changes; the $t$ has degrees of freedom fitted to the window and the same variance as the normal. The Monte Carlo method draws 10,000 normal changes with that covariance (seed 20261202) and revalues the book in full. VaR is the 99\% quantile of losses, taken as an observed loss, and ES is the mean loss at or beyond the 97.5\% quantile.
+
+The sensitivities $\theta$, $\delta$, $\gamma$ and $\nu$ used here come from bumping and repricing the full model by 0.001 in log spot and in the VIX. Analytic Greeks hold each leg's volatility fixed, but in this model a spot move also moves the volatility through the skew, and only a reprice captures that first-order effect. The delta-gamma approximation is
+\begin{equation}
+\Delta V \approx \theta + \delta x + \tfrac{1}{2}\gamma x^2 + \nu v,
+\end{equation}
+with $x$ the change in log spot and $v$ the change in the VIX. I leave out the cross term and the second-order VIX term on purpose, to see how far a simple Greek approximation goes.
+
+\subsection{Stress tests}
+The stress grid revalues the book under spot moves from $-20\%$ to $+20\%$ and VIX shocks from $-10$ to $+30$ points, in steps of 5. Four historical windows are replayed by applying their start-to-end change in spot and VIX at once: October 2008, August 2015, February 2018 and March 2020.
+
+\subsection{Back-test and coverage tests}
+To obtain a P\&L history I keep the structure of the book constant. On each day $t$ the book is struck at the close of $t-1$ at the same moneyness and maturities, its VaR is computed from the 500 changes up to $t-1$, and it is revalued at the close of $t$. Both the VaR and the realised P\&L include the calendar days of decay between the two closes, so three days of theta over a weekend are not counted as a surprise. An exception is a loss larger than the VaR.
+
+With $x$ exceptions in $n$ days and $p = 0.01$, the Kupiec proportion-of-failures statistic \citep{kupiec} is
+\begin{equation}
+\text{LR}_{\text{pof}} = -2 \ln \frac{(1-p)^{n-x} p^{x}}{(1-\hat{p})^{n-x}\hat{p}^{x}}, \qquad \hat{p} = x/n,
+\end{equation}
+and the Christoffersen independence statistic \citep{christoffersen} compares the probability of an exception after a quiet day, $\pi_{01}$, with that after an exception, $\pi_{11}$. Both are chi-square with one degree of freedom under the null. The Basel traffic light \citep{basel} classifies the exceptions in the last 250 days as green (0 to 4), yellow (5 to 9) or red (10 or more); I also report the share of all rolling 250-day windows in the red zone.
+
+\subsection{Limits}
+I set limits of \$15,000 of delta per 1\% spot move, \$20,000 of gamma, \$20,000 of analytic vega per volatility point and \VaRLimit{} of 99\% historical VaR, checked on absolute values with a warning at 80\%. For the history I compute the Greeks and VaR at each close and multiply them by the last index level over that day's level. Because the book is always struck at the same moneyness, Black--Scholes values scale with the index, and the scaling keeps the book the same size in today's dollars.
+
+\section{Results}
+
+\subsection{Back-test}
+Figure~\ref{fig:backtest} shows the daily P\&L against the historical VaR, and Table~\ref{tab:backtest} the tests. The historical VaR had \HistExceptions{} exceptions in \BtDays{} days against \ExpectedExceptions{} expected, a rate of \HistRate\%. The Kupiec statistic of \KupiecLR{} rejects correct coverage ($p = \KupiecP$) and the Christoffersen statistic of \ChristoffersenLR{} rejects independence ($p = \ChristoffersenP$). The exceptions arrive in the first weeks of a sell-off, while the 500-day window still holds mostly calm days: \WorstYear{} had \WorstYearExceptions{} and \SecondYear{} had \SecondYearExceptions. After a crash the opposite happens. The window fills with crash days and the VaR stays high for about two years, which is visible after 2008 and 2020. The last 250 days are in the \HistZone{} zone, but \HistShareRed\% of all rolling 250-day windows were red and \HistShareYellow\% yellow.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/var_backtest.pdf}
+\caption{Daily P\&L of the constant-structure book against its one-day 99\% historical VaR, scaled to the last index level. Exceptions cluster at the start of each crisis, and the VaR stays high for two years afterwards.}
+\label{fig:backtest}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/backtest_summary}
+\caption{Back-test of the one-day 99\% VaR, \BtStart{} to \BtEnd{} (\BtDays{} days, \ExpectedExceptions{} exceptions expected). Zone is the Basel zone of the last 250 days; Red is the share of all rolling 250-day windows in the red zone.}
+\label{tab:backtest}
+\end{table}
+
+\subsection{Today's risk}\label{sec:today}
+Table~\ref{tab:var} gives the four estimates for \TodayDate, when the index closed at \TodaySpot{} and the VIX at \TodayVIX. The historical VaR of \HistVaR{} is far above the normal (\NormalVaR), Student-$t$ (\TVaR) and Monte Carlo (\MCVaR) figures. The step from the normal VaR to Monte Carlo, which uses the same normal moves but revalues the book in full, is the nonlinearity of a short-gamma book, and the step from Monte Carlo to historical is the empirical tail, since the last 500 days include a few very large moves that a covariance matrix smooths out. A 99\% quantile of 500 scenarios rests on about five of them, so the historical figure is noisy as well. The historical ES at 97.5\% (\HistES) is slightly below the 99\% VaR, which can happen because, with 500 scenarios, the ES is the mean of the 14 largest losses and the VaR is the sixth largest.
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/var_today}
+\caption{One-day risk of the book at the close of \TodayDate.}
+\label{tab:var}
+\end{table}
+
+The repriced VIX sensitivity of the book is \VIXSensitivity{} per VIX point, although its analytic vega is \BookVega{} per volatility point. The two answer different questions. The analytic vega moves every leg's volatility by one point; a VIX move shifts the 30-day legs by the full amount and the long legs by only $\sqrt{30/\tau}$ of it, and the book is short the 30-day options.
+
+\subsection{Delta-gamma against full revaluation}
+Figure~\ref{fig:dg} and Table~\ref{tab:dg} compare the two. On today's 500 historical scenarios delta-gamma gives a 99\% VaR of \DGHistVaR{}, \DGHistGap\% above full revaluation, and on the 10,000 simulated scenarios the gap is \DGMCGap\%. The approximation errs on the side of caution here, but the size of the error is the useful result. In the scenarios at or beyond the VaR it misses the true P\&L by \DGHistTailError{} on average for the historical set and by \DGMCTailError{} for the simulated set. The historical tail contains days with large VIX jumps, where the terms I left out matter most; a second-order expansion in spot also cannot follow how the deltas and volatilities of the legs change in a large fall.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/delta_gamma.pdf}
+\caption{Book P\&L over one day under 10,000 simulated changes, full revaluation against delta-gamma. The quadratic approximation falls below the true P\&L for large falls, so its VaR is higher.}
+\label{fig:dg}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/delta_gamma}
+\caption{VaR and ES from full revaluation and from delta-gamma (\$). The gap is delta-gamma over full revaluation; the tail error is the mean absolute P\&L error in the scenarios at or beyond the 99\% VaR.}
+\label{tab:dg}
+\end{table}
+
+\subsection{Stress tests}
+The book loses in both directions (Figure~\ref{fig:stress}) because the short strangle dominates its gamma. The worst grid cell, a \WorstCellSpot\% spot move with the VIX up \WorstCellVIX{} points, costs \WorstCellLoss. With no market move one day of decay earns \GridDecay. Table~\ref{tab:stress} gives the replays. The \WorstReplay{} window (spot \WorstReplaySpot\%, VIX up \WorstReplayVIX{} points) costs \WorstReplayLoss, more than any grid cell. The main cause is the spot fall, which lies beyond the grid's $-20\%$; the VIX rise adds comparatively little, as the grid already shows at a 20\% fall, where the loss barely changes across VIX shocks. By structure, the short strangle alone would lose \StrangleWorstLoss{} in that replay.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/stress_grid.pdf}
+\caption{One-day P\&L of today's book under spot and VIX shocks, in thousands of dollars. Losses grow with the size of the spot move in either direction.}
+\label{fig:stress}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/stress_replay}
+
+\medskip
+\input{tables/stress_worst}
+\caption{Top: historical windows replayed on today's book, with the start-to-end change in spot and VIX applied at once. Bottom: worst P\&L of each structure over every grid cell and replay.}
+\label{tab:stress}
+\end{table}
+
+\subsection{Limits}
+On \TodayDate{} the VaR uses \VaRUsed\% of its limit, a \VaRStatus, while delta, gamma and vega use \DeltaUsed\%, \GammaUsed\% and \VegaUsed\% (Table~\ref{tab:limits}). The Greek limits use analytic Greeks at a fixed volatility, as a desk's usually would, though Section~\ref{sec:var} argues that these miss a first-order term here: repriced on the model's own surface, the delta is \RepricedDelta{} per 1\% move (\RepricedDeltaUsed\% of its limit, against \DeltaUsed\%) and the VIX sensitivity (\VIXSensitivity) has the opposite sign to the analytic vega. I chose the limits after seeing these Greeks, so the history in Figure~\ref{fig:limits} is the more honest test. Scaled to today's index level, the book would have breached its vega limit on \VegaBreachShare\% of days, its delta limit on \DeltaBreachShare\% and its VaR limit on \VaRBreachShare\%; gamma never breached. Vega and delta breach mostly in calm, low-VIX years. At low volatility a strike 5\% away is far out of the money in standard-deviation terms, so the short 30-day strangle carries little vega or delta and the long 91-day and 182-day legs dominate the net Greeks. The VaR breaches sit in the two years after the 2008 and 2020 crashes, for the window reason above. The limits are tight for a book of this shape in calm markets, which I would revisit before using them.
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/limits}
+\caption{Limit use today and over the scaled history. Delta is in dollars per 1\% spot move, gamma in dollars of delta per further 1\%, vega in dollars per volatility point and VaR in dollars. Warning and Breach are shares of days in the history; Worst is the highest use.}
+\label{tab:limits}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.7\textwidth]{figures/limit_utilisation.pdf}
+\caption{Limit use of the constant-structure book, scaled to the last index level. Breaches are marked. Vega and delta breach in calm years, VaR after crashes.}
+\label{fig:limits}
+\end{figure}
+
+\section{Robustness}
+The three VaR methods share the same 500-day window, so Table~\ref{tab:backtest} also compares them. The normal (\NormalExceptions{} exceptions, \NormalRate\%) and Student-$t$ (\TExceptions{}, \TRate\%) methods fail far more often than the historical one. Fat tails alone do not repair them: the $t$ removes only part of the gap, and the rest comes from treating a short-gamma book as linear, as in today's figures (Section~\ref{sec:today}).
+
+The top half of Table~\ref{tab:split} splits the back-test by decade. The historical VaR exceeds its expected count in every decade, most in the 2000s, so the failure is not driven by a single crisis. The bottom half splits it by the number of calendar days since the previous close. After gaps of four or more days the historical exception rate was \LongGapRate\% (\LongGapExceptions{} exceptions in \LongGapDays{} days), against \OneGapRate\% after a single day. Over a long gap the VaR includes several days of decay, which this book earns, but only one day of market moves. On \NegativeVaRDays{} days the decay outweighed the 99\% loss and the historical VaR was negative. The same effect lowers the VaR for every Friday-to-Monday period, which gives the VaR line a weekly saw-tooth pattern.
+
+\begin{table}[htbp]
+\centering\small
+\input{tables/backtest_by_period}
+
+\medskip
+\input{tables/backtest_by_gap}
+\caption{Exceptions by decade (top) and by calendar days between the previous close and the day of the P\&L (bottom). The first decade starts on \BtStart{} and the last ends on \BtEnd. Rate is the historical exception rate.}
+\label{tab:split}
+\end{table}
+
+\section{Limitations}
+The book is simulated and so is its volatility surface. Real skews are steeper at short maturities and change shape in a crisis, and the sign of the book's VIX sensitivity depends on the term structure I assumed. The VIX itself is only a proxy: it measures 30-day variance across strikes and usually sits above at-the-money implied volatility. All options are European, which fits index options but not options on exchange-traded funds. The dividend yield is a constant 1.5\%, the rate is held fixed in every scenario, and there are no transaction costs, bid-ask spreads or margin. The Greek limits leave out how the skew moves delta and the term structure the VIX exposure, and a desk would also bucket vega by maturity.
+
+The back-test uses model P\&L, so it tests how the VaR handles market moves, not whether the pricing model is right. The VaR is understated after long gaps, as shown above. The fixed 500-day window reacts late to a change of regime and then overstates risk for about two years; a shorter window or a volatility-scaled historical method would react faster, at the cost of a noisier VaR. Finally, a 99\% quantile from 500 scenarios rests on a handful of days, so the daily VaR moves in steps when a large day enters or leaves the window.
+
+\section{Conclusion}
+For this book the simple methods fail in the way the textbooks warn about. Linear VaR understates the risk of a short-gamma position by a wide margin. The historical VaR with full revaluation comes closer, at \HistRate\% exceptions instead of 1\%, but it fails both coverage tests because a 500-day window cannot react to the start of a crisis. Delta-gamma is conservative for this book in the tail but misses individual scenarios by large amounts. The next steps I would take are a volatility-scaled historical VaR, a surface calibrated to option quotes, and a VIX shock that differs by maturity.
+
+% Smaller references keep the report to eight pages.
+\setlength{\bibsep}{2pt}
+{\small
+\begin{thebibliography}{9}
+\bibitem[Basel Committee(1996)]{basel} Basel Committee on Banking Supervision (1996). \emph{Supervisory framework for the use of ``backtesting'' in conjunction with the internal models approach to market risk capital requirements}. Bank for International Settlements.
+\bibitem[Black and Scholes(1973)]{bs} Black, F. and Scholes, M. (1973). The pricing of options and corporate liabilities. \emph{Journal of Political Economy}, 81(3), 637--654.
+\bibitem[Chicago Board Options Exchange(2009)]{vix} Chicago Board Options Exchange (2009). \emph{The CBOE Volatility Index (VIX)}. White paper.
+\bibitem[Christoffersen(1998)]{christoffersen} Christoffersen, P. F. (1998). Evaluating interval forecasts. \emph{International Economic Review}, 39(4), 841--862.
+\bibitem[Hull(2021)]{hull} Hull, J. C. (2021). \emph{Options, Futures, and Other Derivatives}, 11th edition. Pearson.
+\bibitem[Kupiec(1995)]{kupiec} Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. \emph{Journal of Derivatives}, 3(2), 73--84.
+\bibitem[Merton(1973)]{merton} Merton, R. C. (1973). Theory of rational option pricing. \emph{Bell Journal of Economics and Management Science}, 4(1), 141--183.
+\end{thebibliography}
+}
+
+\end{document}

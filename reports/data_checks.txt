@@ -1,0 +1,33 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+Data quality checks
+
+spot (index level)
+  range: 1990-01-02 to 2026-11-30
+  rows: 9296
+  missing values: 0
+  duplicate dates: 0
+  non-positive values: 0
+
+vix (index points)
+  range: 1990-01-02 to 2026-11-30
+  rows: 9299
+  missing values: 0
+  duplicate dates: 0
+  non-positive values: 0
+
+rate (discount yield, %)
+  range: 1954-01-04 to 2026-11-30
+  rows: 18218
+  missing values: 0
+  duplicate dates: 0
+  non-positive values: 21
+
+Duplicate dates: none
+Spot one-day log change above 0.15: 0
+VIX one-day change above 20 points: 3
+  2018-02-05: +20.01
+  2020-03-12: +21.57
+  2020-03-16: +24.86
+
+Common dates: 9296
+Common range: 1990-01-02 to 2026-11-30

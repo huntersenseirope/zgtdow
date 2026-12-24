@@ -1,0 +1,5 @@
+measure,days,warning_days,warning_share,breach_days,breach_share,worst_utilisation_pct,worst_date
+delta,8796,1557,0.177,2247,0.255,155.7,1995-02-24
+gamma,8796,0,0.0,0,0.0,73.7,2000-08-28
+vega,8796,1347,0.153,4242,0.482,191.9,2017-11-03
+var,8796,174,0.02,897,0.102,191.1,2010-04-12

@@ -1,0 +1,5 @@
+period,days,expected,exceptions_hist,exceptions_normal,exceptions_t
+1990s,2027,20.27,28,86,68
+2000s,2515,25.15,44,140,121
+2010s,2516,25.16,28,105,87
+2020s,1737,17.37,23,69,59

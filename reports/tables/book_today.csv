@@ -1,0 +1,9 @@
+measure,value,unit
+book_value,743070.0,dollars
+delta,8216.0,dollars per 1% spot move
+gamma,-13251.0,dollars of delta per further 1% spot move
+vega,13585.0,"dollars per vol point, analytic"
+theta,9084.0,"dollars per calendar day, analytic"
+vix_sensitivity,-12130.0,"dollars per VIX point, repriced"
+delta_repriced,13650.0,"dollars per 1% spot move, repriced"
+one_day_decay,9318.0,dollars over one day with no market move

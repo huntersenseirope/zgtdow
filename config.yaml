@@ -1,0 +1,55 @@
+sample:
+  start: "1990-01-02"
+  # Fixed so that a later run covers the same period.
+  end: "2026-11-30"
+
+tickers:
+  spot: "^GSPC"
+  vix: "^VIX"
+
+# FRED series for the 3-month Treasury bill, quoted as a discount yield in percent.
+fred_series: "DTB3"
+
+# Flat dividend yield on the index, as a decimal.
+dividend_yield: 0.015
+
+# Simple volatility surface: skew per unit of log-moneyness, the level that
+# long maturities drift towards, and the lowest vol allowed (all decimals).
+surface:
+  skew: 0.4
+  long_run: 0.19
+  floor: 0.05
+
+# Index options are quoted per unit of the index; one contract covers 100 units.
+multiplier: 100
+
+# Risk measures: estimation window in trading days, confidence levels, Monte Carlo
+# paths and seed, and the lowest VIX (decimal) allowed in a scenario.
+risk:
+  window: 500
+  var_level: 0.99
+  es_level: 0.975
+  mc_paths: 10000
+  seed: 20261202
+  vix_floor: 0.05
+
+# Stress tests: grid of spot moves (simple fractions) and VIX shocks (points),
+# and four historical windows replayed on today's book.
+stress:
+  grid_spot: [-0.20, -0.15, -0.10, -0.05, 0.0, 0.05, 0.10, 0.15, 0.20]
+  grid_vol_points: [-10, -5, 0, 5, 10, 15, 20, 25, 30]
+  windows:
+    - {name: "Oct 2008", start: "2008-09-30", end: "2008-10-31"}
+    - {name: "Aug 2015", start: "2015-08-17", end: "2015-08-25"}
+    - {name: "Feb 2018", start: "2018-02-01", end: "2018-02-08"}
+    - {name: "Mar 2020", start: "2020-02-19", end: "2020-03-16"}
+
+# Risk limits. Greeks are checked on absolute value: delta in dollars per 1% spot
+# move, gamma in dollars of delta per further 1% move, vega in dollars per vol
+# point; var is the 99% one-day historical VaR in dollars. Warning from 80%.
+limits:
+  warning_share: 0.8
+  delta: 15000
+  gamma: 20000
+  vega: 20000
+  var: 250000

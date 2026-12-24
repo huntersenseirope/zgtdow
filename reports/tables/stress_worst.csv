@@ -1,0 +1,6 @@
+structure,worst_pnl,scenario
+short strangle,-3483239.0,replay Mar 2020
+call spread,-176500.0,"spot -20%, VIX -10 pts"
+put spread,-100135.0,"spot +20%, VIX -10 pts"
+calendar,-271461.0,"spot -20%, VIX -10 pts"
+straddle,-114852.0,"spot -5%, VIX -10 pts"

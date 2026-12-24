@@ -1,0 +1,14 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Hypothetical book. Strikes are fractions of spot, days are calendar days to
+# expiry, quantity is signed contracts (negative is short).
+legs:
+  - {structure: short strangle, kind: put, moneyness: 0.95, days: 30, quantity: -20, reason: "Sells both tails to collect premium while the index stays range-bound."}
+  - {structure: short strangle, kind: call, moneyness: 1.05, days: 30, quantity: -20, reason: "Sells both tails to collect premium while the index stays range-bound."}
+  - {structure: call spread, kind: call, moneyness: 1.00, days: 91, quantity: 10, reason: "Bullish view with the cost reduced by selling the 5% out-of-the-money call."}
+  - {structure: call spread, kind: call, moneyness: 1.05, days: 91, quantity: -10, reason: "Bullish view with the cost reduced by selling the 5% out-of-the-money call."}
+  - {structure: put spread, kind: put, moneyness: 0.95, days: 91, quantity: 15, reason: "Defined-risk hedge against a fall, financed by selling the 10% out-of-the-money put."}
+  - {structure: put spread, kind: put, moneyness: 0.90, days: 91, quantity: -15, reason: "Defined-risk hedge against a fall, financed by selling the 10% out-of-the-money put."}
+  - {structure: calendar, kind: call, moneyness: 1.00, days: 30, quantity: -10, reason: "Earns the faster decay of the near call against the slower far call."}
+  - {structure: calendar, kind: call, moneyness: 1.00, days: 182, quantity: 10, reason: "Earns the faster decay of the near call against the slower far call."}
+  - {structure: straddle, kind: call, moneyness: 1.00, days: 182, quantity: 5, reason: "Long volatility: gains from a large move in either direction."}
+  - {structure: straddle, kind: put, moneyness: 1.00, days: 182, quantity: 5, reason: "Long volatility: gains from a large move in either direction."}

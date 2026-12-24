@@ -1,0 +1,40 @@
+# Colours are hex without the leading hash, which this format reads as a comment.
+figure.figsize: 8, 4.5
+figure.dpi: 100
+figure.facecolor: white
+figure.constrained_layout.use: True
+savefig.dpi: 200
+
+font.family: Source Sans 3
+font.size: 11
+text.color: 1F2430
+
+axes.facecolor: white
+axes.edgecolor: 1F2430
+axes.linewidth: 0.6
+axes.labelcolor: 1F2430
+axes.titlesize: 13
+axes.titleweight: 600
+axes.titlelocation: left
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+axes.grid.axis: y
+axes.axisbelow: True
+# Red is left out of the cycle: it is reserved for losses and breaches.
+axes.prop_cycle: cycler('color', ['1F4E79', '9A928A', '1F2430'])
+
+grid.color: E4E1DD
+grid.linewidth: 0.5
+
+xtick.color: 1F2430
+ytick.color: 1F2430
+xtick.major.width: 0.6
+ytick.major.width: 0.6
+
+lines.linewidth: 1.4
+legend.frameon: False
+image.cmap: Blues
+
+pdf.fonttype: 42
+ps.fonttype: 42
